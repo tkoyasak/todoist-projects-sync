@@ -1,22 +1,29 @@
 {
-  "name": "webhook-relay",
+  "name": "todoist-projects-sync",
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "hono": "^4.7.4"
+    "@hono/valibot-validator": "^0.5.2",
+    "hono": "^4.7.8",
+    "option-t": "^53.0.0",
+    "valibot": "^1.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
-    "@cloudflare/workers-types": "^4.20250303.0",
-    "typescript": "^5.8.2",
-    "wrangler": "^3.114.0"
+    "@cloudflare/vitest-pool-workers": "^0.8.24",
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2",
+    "wrangler": "^4.14.1"
   },
   "volta": {
-    "node": "20.18.3"
+    "node": "22.15.0"
   },
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "test": "vitest",
     "format": "biome format --fix",
     "lint": "biome lint --fix"
   }

@@ -1,11 +1,17 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "webhook-relay",
-  "main": "src/index.ts",
-  "compatibility_date": "2025-03-08",
+  "name": "todoist-projects-sync",
+  "main": "./src/index.ts",
+  "compatibility_date": "2025-04-27",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "observability": {
     "enabled": true
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "4f3c23b4fd534d8eb8498dcb80293e87"
+    }
+  ]
 }

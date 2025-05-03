@@ -1,9 +1,6 @@
-import { Hono } from 'hono'
+import { createApp } from './todoist.ts'
+import { requestToToggl } from './toggl.ts'
 
-const app = new Hono()
-
-app.get('/', (c) => {
-  return c.text('Hello Hono!')
-})
+const app = createApp(requestToToggl)
 
 export default app
