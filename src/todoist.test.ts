@@ -7,8 +7,8 @@ const signPayload = (body: string) =>
   crypto.createHmac('sha256', env.TODOIST_CLIENT_SECRET).update(body).digest('base64')
 
 const baseHeaders = {
-  'User-Agent': 'Todoist-Webhooks',
   'Content-Type': 'application/json',
+  'User-Agent': 'Todoist-Webhooks',
 }
 
 describe('Todoist Webhooks', async () => {

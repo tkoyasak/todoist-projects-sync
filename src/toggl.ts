@@ -1,4 +1,3 @@
-import { isErr, tryCatchIntoResultAsync, unwrapErr, unwrapOk } from 'option-t/plain_result'
 import type { TodoistProjectPayload } from './todoist.ts'
 
 interface TogglTrackProjectParams {
@@ -106,30 +105,22 @@ export const requestToToggl = async (payload: TodoistProjectPayload, env: Env) =
   const url = `https://api.track.toggl.com/api/v9/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects${endpoint}`
   const encodedApiToken = btoa(`${env.TOGGL_TRACK_API_TOKEN}:api_token`)
 
-  const result = await tryCatchIntoResultAsync(async () => {
-    const response = await fetch(url, {
-      method,
-      headers: {
-        Authorization: `Basic ${encodedApiToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: body === null ? null : JSON.stringify(body),
-    })
-    if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText}`)
-    }
-    return await response.json<TogglTrackProjectPayload>()
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Basic ${encodedApiToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: body === null ? null : JSON.stringify(body),
   })
-
-  if (isErr(result)) {
-    console.error(unwrapErr(result))
+  if (!response.ok) {
+    // throw new Error(`${response.status} ${response.statusText}`)
     return
   }
-
-  const data = unwrapOk(result)
+  const data = await response.json<TogglTrackProjectPayload>()
   switch (event_name) {
     case 'project:added':
-      await env.KV.put(`todoist:project:${event_data.id}`, data.id.toString())
+      await env.KV.put(`todoist:project:${event_data.id}`, `${data.id}`)
       break
     case 'project:deleted':
       await env.KV.delete(`todoist:project:${event_data.id}`)
