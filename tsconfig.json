@@ -10,6 +10,8 @@
       "./worker-configuration.d.ts",
       "./worker-test-env.d.ts"
     ],
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx",
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,

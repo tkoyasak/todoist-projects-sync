@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "todoist-projects-sync",
   "main": "./src/index.ts",
-  "compatibility_date": "2025-04-27",
+  "compatibility_date": "2025-05-07",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "observability": {

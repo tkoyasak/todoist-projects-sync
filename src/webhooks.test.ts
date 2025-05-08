@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { describe, expect, it, vi } from 'vitest'
-import { createApp } from './todoist.ts'
+import { webhooks } from './webhooks.ts'
 
 const signPayload = (body: string) =>
   crypto.createHmac('sha256', env.TODOIST_CLIENT_SECRET).update(body).digest('base64')
@@ -11,12 +11,12 @@ const baseHeaders = {
   'User-Agent': 'Todoist-Webhooks',
 }
 
-describe('Todoist Webhooks', async () => {
+describe('Testing `webhooks` with mocked callback', async () => {
   const mockFn = vi.fn()
-  const app = createApp(mockFn)
+  const app = webhooks(mockFn)
   const ctx = createExecutionContext()
 
-  it('returns 200 on valid request', async () => {
+  it('`POST /webhooks` returns 200 on valid request', async () => {
     const body = JSON.stringify({
       event_name: 'project:added',
       user_id: env.TODOIST_USER_ID,
@@ -26,7 +26,7 @@ describe('Todoist Webhooks', async () => {
       },
     })
     const res = await app.request(
-      '/webhooks/todoist',
+      '/webhooks',
       {
         method: 'POST',
         headers: {
@@ -39,17 +39,19 @@ describe('Todoist Webhooks', async () => {
       env,
       ctx,
     )
+
     await waitOnExecutionContext(ctx)
+
+    expect(res.ok).toBe(true)
     expect(res.status).toBe(200)
-    expect(res.body).toBeNull()
   })
 
-  it('returns 401 on invalid HMAC', async () => {
+  it('`POST /webhooks` returns 401 on invalid HMAC', async () => {
     const body = JSON.stringify({
-      /* ... */
+      event_name: 'invalid request',
     })
     const res = await app.request(
-      '/webhooks/todoist',
+      '/webhooks',
       {
         method: 'POST',
         headers: {
@@ -61,10 +63,12 @@ describe('Todoist Webhooks', async () => {
       },
       env,
     )
+
+    expect(res.ok).toBe(false)
     expect(res.status).toBe(401)
   })
 
-  it('returns 403 on wrong user_id', async () => {
+  it('`POST /webhooks` returns 403 on wrong user_id', async () => {
     const body = JSON.stringify({
       event_name: 'project:added',
       user_id: 'wrong-user',
@@ -74,7 +78,7 @@ describe('Todoist Webhooks', async () => {
       },
     })
     const res = await app.request(
-      'http://localhost/webhooks/todoist',
+      '/webhooks',
       {
         method: 'POST',
         headers: {
@@ -86,6 +90,8 @@ describe('Todoist Webhooks', async () => {
       },
       env,
     )
+
+    expect(res.ok).toBe(false)
     expect(res.status).toBe(403)
   })
 })

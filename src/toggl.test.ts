@@ -1,29 +1,24 @@
 import { env, fetchMock } from 'cloudflare:test'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import type { TodoistProjectPayload } from './todoist.ts'
-import { requestToToggl } from './toggl.ts'
+import { TOGGL_TRACK_API_URL, syncWithTogglTrackProject } from './toggl.ts'
+import type { TodoistProjectPayload } from './webhooks.ts'
 
-const encodedApiToken = btoa(`${env.TOGGL_TRACK_API_TOKEN}:api_token`)
-
-const makeRequest = (method: string, endpoinst: string, body?: string) => ({
+const makeRequest = (method: RequestInit['method'], endpoinst: string, body?: string) => ({
   method,
   path: `/api/v9/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects${endpoinst}`,
   headers: {
-    Authorization: `Basic ${encodedApiToken}`,
+    Authorization: `Basic ${btoa(`${env.TOGGL_TRACK_API_TOKEN}:api_token`)}`,
     'Content-Type': 'application/json',
   },
   body,
 })
 
-describe('requestToToggl', async () => {
+describe('Testing `syncWithTogglTrackProject` with mocked fetch', async () => {
   beforeAll(() => {
-    // Enable outbound request mocking...
     fetchMock.activate()
-    // ...and throw errors if an outbound request isn't mocked
     fetchMock.disableNetConnect()
   })
 
-  // Ensure we matched every mock we defined
   afterEach(() => fetchMock.assertNoPendingInterceptors())
 
   it('creates a new project and stores id in KV', async () => {
@@ -40,7 +35,7 @@ describe('requestToToggl', async () => {
     }
 
     fetchMock
-      .get('https://api.track.toggl.com')
+      .get(TOGGL_TRACK_API_URL)
       .intercept(
         makeRequest(
           'POST',
@@ -56,9 +51,10 @@ describe('requestToToggl', async () => {
         id: togglId,
       })
 
-    await requestToToggl(todoistPayload, env)
+    const result = await syncWithTogglTrackProject(env, todoistPayload)
 
     expect(await env.KV.get(`todoist:project:${todoistId}`)).toBe(togglId.toString())
+    expect(result).toBe(true)
   })
 
   it("updates the project name on Toggl and doesn't touch KV", async () => {
@@ -75,7 +71,7 @@ describe('requestToToggl', async () => {
     }
 
     fetchMock
-      .get('https://api.track.toggl.com')
+      .get(TOGGL_TRACK_API_URL)
       .intercept(
         makeRequest(
           'PUT',
@@ -91,9 +87,10 @@ describe('requestToToggl', async () => {
       })
 
     await env.KV.put(`todoist:project:${todoistId}`, togglId.toString())
-    await requestToToggl(todoistPayload, env)
+    const result = await syncWithTogglTrackProject(env, todoistPayload)
 
     expect(await env.KV.get(`todoist:project:${todoistId}`)).toBe(togglId.toString())
+    expect(result).toBe(true)
   })
 
   it('deletes the project on Toggl and removes it from KV', async () => {
@@ -110,15 +107,16 @@ describe('requestToToggl', async () => {
     }
 
     fetchMock
-      .get('https://api.track.toggl.com')
+      .get(TOGGL_TRACK_API_URL)
       .intercept(makeRequest('DELETE', `/${togglId.toString()}`))
       .reply(200, {
         id: togglId,
       })
 
     await env.KV.put(`todoist:project:${todoistId}`, togglId.toString())
-    await requestToToggl(todoistPayload, env)
+    const result = await syncWithTogglTrackProject(env, todoistPayload)
 
     expect(await env.KV.get(`todoist:project:${todoistId}`)).toBeNull()
+    expect(result).toBe(true)
   })
 })
