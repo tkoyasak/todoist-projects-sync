@@ -3,35 +3,9 @@ import { getSignedCookie, setSignedCookie } from 'hono/cookie'
 import { html } from 'hono/html'
 import { HTTPException } from 'hono/http-exception'
 import { jwt } from 'hono/jwt'
-import { literal, object, parseAsync, string, union } from 'valibot'
+import { object, string } from 'valibot'
 import { factory } from './factory.ts'
-
-const randomState = () => {
-  const buf = crypto.getRandomValues(new Uint8Array(32))
-  const arr = []
-  for (let i = 0, len = buf.length; i < len; i++) {
-    arr.push(String.fromCharCode(buf[i]))
-  }
-  return btoa(arr.join('')).replace(
-    /=|\/|\+/g,
-    (m) =>
-      ({
-        '=': '',
-        '/': '_',
-        '+': '-',
-      })[m] ?? m,
-  )
-}
-
-const authTokenResponseSchema = union([
-  object({
-    access_token: string(),
-    token_type: literal('Bearer'),
-  }),
-  object({
-    error: string(),
-  }),
-])
+import type { todoist } from './types/index.ts'
 
 /**
  * The endpoints for OAuth2 flow to activate Todoist webhooks.
@@ -167,18 +141,34 @@ export const oauth = factory
       })
 
       if (!response.ok) {
-        const errorText = await response.text()
+        const text = await response.text()
         throw new HTTPException(500, {
-          message: `Failed to fetch access token: ${response.status} ${errorText}`,
+          message: `Failed to fetch access token: ${response.status} ${text}`,
         })
       }
 
-      const data = await response.json()
-      const output = await parseAsync(authTokenResponseSchema, data)
-      if ('error' in output) {
-        throw new HTTPException(400, { message: `Oauth flow error: ${output.error}` })
+      const data = (await response.json()) as todoist.OAuthResponse
+      if ('error' in data) {
+        throw new HTTPException(400, { message: `Oauth flow error: ${data.error}` })
       }
 
       return c.text('Successful token exchange', 200)
     },
   )
+
+const randomState = () => {
+  const buf = crypto.getRandomValues(new Uint8Array(32))
+  const arr = []
+  for (let i = 0, len = buf.length; i < len; i++) {
+    arr.push(String.fromCharCode(buf[i]))
+  }
+  return btoa(arr.join('')).replace(
+    /=|\/|\+/g,
+    (m) =>
+      ({
+        '=': '',
+        '/': '_',
+        '+': '-',
+      })[m] ?? m,
+  )
+}

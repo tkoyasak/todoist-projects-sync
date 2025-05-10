@@ -1,103 +1,5 @@
-import { type InferOutput, number, object, parseAsync } from 'valibot'
-import type { TodoistProjectPayload } from './webhooks.ts'
-
-export const TOGGL_TRACK_API_URL = 'https://api.track.toggl.com'
-
-type TogglTrackProjectParams = {
-  active: boolean
-  // color?: string
-  is_private?: boolean
-  name?: string
-}
-
-const togglTrackProjectResponseSchema = object({
-  id: number(),
-})
-
-type TogglTrackProjectResponse = InferOutput<typeof togglTrackProjectResponseSchema>
-
-class TogglTrackProjectApi {
-  private readonly url: string
-  private readonly method: RequestInit['method']
-  private readonly authToken: string
-  private readonly body: RequestInit['body']
-
-  constructor(env: Env, projectId: string, payload: TodoistProjectPayload) {
-    const meta = ((): {
-      method: RequestInit['method']
-      endpoint: string
-      body: TogglTrackProjectParams | null
-    } => {
-      switch (payload.event_name) {
-        case 'project:added':
-          return {
-            method: 'POST',
-            endpoint: '',
-            body: {
-              active: true,
-              is_private: true,
-              name: payload.event_data.name,
-            },
-          }
-        case 'project:deleted':
-          return {
-            method: 'DELETE',
-            endpoint: `/${projectId}`,
-            body: null,
-          }
-        case 'project:updated':
-          return {
-            method: 'PUT',
-            endpoint: `/${projectId}`,
-            body: {
-              active: true,
-              name: payload.event_data.name,
-            },
-          }
-        case 'project:archived':
-          return {
-            method: 'PUT',
-            endpoint: `/${projectId}`,
-            body: {
-              active: false,
-            },
-          }
-        case 'project:unarchived':
-          return {
-            method: 'PUT',
-            endpoint: `/${projectId}`,
-            body: {
-              active: true,
-            },
-          }
-      }
-    })()
-
-    this.url = `${TOGGL_TRACK_API_URL}/api/v9/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects${meta.endpoint}`
-    this.method = meta.method
-    this.authToken = btoa(`${env.TOGGL_TRACK_API_TOKEN}:api_token`)
-    this.body = meta.body === null ? null : JSON.stringify(meta.body)
-  }
-
-  async request(): Promise<TogglTrackProjectResponse> {
-    const response = await fetch(this.url, {
-      method: this.method,
-      headers: {
-        Authorization: `Basic ${this.authToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: this.body,
-    })
-
-    if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText}`)
-    }
-
-    const data = await response.json()
-    const output = await parseAsync(togglTrackProjectResponseSchema, data)
-    return output
-  }
-}
+import { parseAsync } from 'valibot'
+import { type todoist, toggl } from './types/index.ts'
 
 /**
  *
@@ -105,29 +7,99 @@ class TogglTrackProjectApi {
  * @param payload
  * @returns
  */
-export const syncWithTogglTrackProject = async (env: Env, payload: TodoistProjectPayload) => {
-  const projectId = await env.KV.get(`todoist:project:${payload.event_data.id}`)
-  if (payload.event_name !== 'project:added' && projectId === null) {
-    console.error('The Toggl Track project id is missing in KV')
-    return false
-  }
-
+export const syncWithTogglTrackProject = async (env: Env, payload: todoist.WebhookPayload) => {
   try {
-    const client = new TogglTrackProjectApi(env, projectId ?? '', payload)
-    const output = await client.request()
+    const client = new ApiClient(env)
 
     switch (payload.event_name) {
       case 'project:added':
-        await env.KV.put(`todoist:project:${payload.event_data.id}`, `${output.id}`)
-        break
+        return await client.add(payload)
       case 'project:deleted':
-        await env.KV.delete(`todoist:project:${payload.event_data.id}`)
-        break
+        return await client.delete(payload)
+      case 'project:updated':
+      case 'project:archived':
+      case 'project:unarchived':
+        return await client.update(payload)
     }
-    return true
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Failed to execute `syncWithTogglTrackProject`'
     console.error(msg)
     return false
+  }
+}
+
+class ApiClient {
+  private readonly url: string
+  private readonly token: string
+  private readonly kv: KVNamespace
+
+  constructor(env: Env) {
+    this.url = `https://api.track.toggl.com/api/v9/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects`
+    this.token = btoa(`${env.TOGGL_TRACK_API_TOKEN}:api_token`)
+    this.kv = env.KV
+  }
+
+  async add(payload: todoist.WebhookPayload) {
+    const response = await this.request('', 'POST', {
+      active: true,
+      is_private: true,
+      name: payload.event_data.name,
+      color: payload.event_data.color,
+    })
+    console.log(response)
+
+    await this.kv.put(`todoist:project:${payload.event_data.id}`, `${response.id}`)
+    return true
+  }
+
+  async update(payload: todoist.WebhookPayload) {
+    const todoistKey = `todoist:project:${payload.event_data.id}`
+    const id = await this.kv.get(todoistKey)
+
+    if (!id) {
+      throw new Error()
+    }
+
+    await this.request(`/${id}`, 'PUT', {
+      active: payload.event_name !== 'project:archived',
+      name: payload.event_name === 'project:updated' ? payload.event_data.name : undefined,
+      color: payload.event_name === 'project:updated' ? payload.event_data.color : undefined,
+    })
+    return true
+  }
+
+  async delete(payload: todoist.WebhookPayload) {
+    const todoistKey = `todoist:project:${payload.event_data.id}`
+    const id = await this.kv.get(todoistKey)
+
+    if (!id) {
+      throw new Error()
+    }
+
+    await this.request(`/${id}`, 'DELETE')
+    await this.kv.delete(todoistKey)
+    return true
+  }
+
+  private async request(
+    endpoint: string,
+    method: RequestInit['method'],
+    params?: toggl.ApiParams,
+  ): Promise<toggl.ApiResponse> {
+    const response = await fetch(`${this.url}${endpoint}`, {
+      method,
+      headers: {
+        Authorization: `Basic ${this.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: params ? JSON.stringify(params) : params,
+    })
+
+    if (!response.ok) {
+      throw new Error()
+    }
+
+    const data = await response.json()
+    return await parseAsync(toggl.apiResponseSchema, data)
   }
 }

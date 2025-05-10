@@ -23,6 +23,7 @@ describe('Testing `webhooks` with mocked callback', async () => {
       event_data: {
         id: 'abc123',
         name: 'Test Project',
+        color: 'red',
       },
     })
     const res = await app.request(
@@ -75,6 +76,7 @@ describe('Testing `webhooks` with mocked callback', async () => {
       event_data: {
         id: 'abc123',
         name: 'Test Project',
+        color: 'grape',
       },
     })
     const res = await app.request(

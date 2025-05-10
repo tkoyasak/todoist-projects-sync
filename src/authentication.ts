@@ -1,6 +1,5 @@
 import crypto from 'node:crypto'
-import { parseWithValibot } from '@conform-to/valibot'
-import { conformValidator } from '@hono/conform-validator'
+import { vValidator } from '@hono/valibot-validator'
 import { deleteCookie, setSignedCookie } from 'hono/cookie'
 import { html } from 'hono/html'
 import { HTTPException } from 'hono/http-exception'
@@ -89,19 +88,18 @@ export const authentication = factory
   .post(
     '/login',
 
-    conformValidator((formData) =>
-      parseWithValibot(formData, {
-        schema: object({
-          username: string(),
-          password: string(),
-        }),
+    vValidator(
+      'form',
+      object({
+        username: string(),
+        password: string(),
       }),
     ),
 
     async (c) => {
-      const submission = c.req.valid('form')
+      const payload = c.req.valid('form')
       const derived = crypto
-        .pbkdf2Sync(submission.value.password, submission.value.username, 600000, 32, 'sha256')
+        .pbkdf2Sync(payload.password, payload.username, 600000, 32, 'sha256')
         .toString('base64')
       if (derived !== c.env.PASSWORD_HASH) {
         throw new HTTPException(400, { message: 'Invalid username or password' })
