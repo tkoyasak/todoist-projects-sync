@@ -8,9 +8,6 @@ import { todoist } from './types/index.ts'
  * The endpoint for receiving Todoist webhooks.
  *
  * @see https://developer.todoist.com/api/v1#tag/Webhooks
- *
- * @param callback
- * @returns
  */
 export const webhooks = (
   callback: (env: Env, payload: todoist.WebhookPayload) => Promise<unknown>,

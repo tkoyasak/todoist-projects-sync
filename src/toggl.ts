@@ -2,10 +2,9 @@ import { parseAsync } from 'valibot'
 import { type todoist, toggl } from './types/index.ts'
 
 /**
+ * Synchronizes project names, colors and statuses between Todoist and Toggl Track.
  *
- * @param env
- * @param payload
- * @returns
+ * @returns True if synchronization was successful.
  */
 export const syncWithTogglTrackProject = async (env: Env, payload: todoist.WebhookPayload) => {
   try {
@@ -13,14 +12,18 @@ export const syncWithTogglTrackProject = async (env: Env, payload: todoist.Webho
 
     switch (payload.event_name) {
       case 'project:added':
-        return await client.add(payload)
+        await client.add(payload)
+        break
       case 'project:deleted':
-        return await client.delete(payload)
+        await client.delete(payload)
+        break
       case 'project:updated':
       case 'project:archived':
       case 'project:unarchived':
-        return await client.update(payload)
+        await client.update(payload)
+        break
     }
+    return true
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Failed to execute `syncWithTogglTrackProject`'
     console.error(msg)
@@ -34,56 +37,57 @@ class ApiClient {
   private readonly kv: KVNamespace
 
   constructor(env: Env) {
-    this.url = `https://api.track.toggl.com/api/v9/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects`
+    const base = 'https://api.track.toggl.com/api/v9'
+    this.url = `${base}/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects`
     this.token = btoa(`${env.TOGGL_TRACK_API_TOKEN}:api_token`)
     this.kv = env.KV
   }
 
   async add(payload: todoist.WebhookPayload) {
-    const response = await this.request('', 'POST', {
+    const response = await this.request('POST', '', {
       active: true,
       is_private: true,
       name: payload.event_data.name,
       color: payload.event_data.color,
     })
-    console.log(response)
 
-    await this.kv.put(`todoist:project:${payload.event_data.id}`, `${response.id}`)
-    return true
+    await this.kv.put(this.todoistKey(payload.event_data.id), `${response.id}`)
   }
 
   async update(payload: todoist.WebhookPayload) {
-    const todoistKey = `todoist:project:${payload.event_data.id}`
+    const todoistKey = this.todoistKey(payload.event_data.id)
     const id = await this.kv.get(todoistKey)
 
     if (!id) {
-      throw new Error()
+      throw new Error('Toggl Track project id not found')
     }
 
-    await this.request(`/${id}`, 'PUT', {
+    await this.request('PUT', `/${id}`, {
       active: payload.event_name !== 'project:archived',
-      name: payload.event_name === 'project:updated' ? payload.event_data.name : undefined,
-      color: payload.event_name === 'project:updated' ? payload.event_data.color : undefined,
+      name: payload.event_data.name,
+      color: payload.event_data.color,
     })
-    return true
   }
 
   async delete(payload: todoist.WebhookPayload) {
-    const todoistKey = `todoist:project:${payload.event_data.id}`
+    const todoistKey = this.todoistKey(payload.event_data.id)
     const id = await this.kv.get(todoistKey)
 
     if (!id) {
-      throw new Error()
+      throw new Error('Toggl Track project id not found')
     }
 
-    await this.request(`/${id}`, 'DELETE')
+    await this.request('DELETE', `/${id}`)
     await this.kv.delete(todoistKey)
-    return true
+  }
+
+  private todoistKey(id: string) {
+    return `todoist:project:${id}`
   }
 
   private async request(
-    endpoint: string,
     method: RequestInit['method'],
+    endpoint: string,
     params?: toggl.ApiParams,
   ): Promise<toggl.ApiResponse> {
     const response = await fetch(`${this.url}${endpoint}`, {
@@ -96,7 +100,9 @@ class ApiClient {
     })
 
     if (!response.ok) {
-      throw new Error()
+      throw new Error(
+        `Failed to request to Toggl Track: ${response.status} ${await response.text()}`,
+      )
     }
 
     const data = await response.json()
