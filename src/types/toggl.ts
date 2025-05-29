@@ -14,17 +14,17 @@ export const apiParamsSchema = v.object({
   /**
    * Whether the project is private or not.
    */
-  is_private: v.optional(v.boolean()),
+  is_private: v.exactOptional(v.boolean()),
 
   /**
    * Project name.
    */
-  name: v.optional(v.string()),
+  name: v.exactOptional(v.string()),
 
   /**
    * Project color.
    */
-  color: v.optional(v.pipe(v.string(), v.regex(/^#[0-9a-z]{6}$/))),
+  color: v.exactOptional(v.pipe(v.string(), v.regex(/^#[0-9a-z]{6}$/))),
 })
 
 /**

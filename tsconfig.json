@@ -19,5 +19,5 @@
     "noUnusedParameters": false,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["./src/**/*.ts"]
 }

@@ -96,4 +96,97 @@ describe('Testing `webhooks` with mocked callback', async () => {
     expect(res.ok).toBe(false)
     expect(res.status).toBe(403)
   })
+
+  it('`POST /webhooks` returns 500 on invalid JSON', async () => {
+    const res = await app.request(
+      '/webhooks',
+      {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'x-todoist-hmac-sha256': signPayload('invalid json'),
+          'x-todoist-delivery-id': 'delivery-4',
+        },
+        body: 'invalid json',
+      },
+      env,
+    )
+
+    expect(res.ok).toBe(false)
+    expect(res.status).toBe(500)
+  })
+
+  it('`POST /webhooks` returns 400 on missing required fields', async () => {
+    const body = JSON.stringify({
+      event_name: 'project:added',
+      // user_id is missing
+      event_data: {
+        name: 'Test Project',
+        color: 'red',
+      },
+    })
+    const res = await app.request(
+      '/webhooks',
+      {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'x-todoist-hmac-sha256': signPayload(body),
+          'x-todoist-delivery-id': 'delivery-5',
+        },
+        body,
+      },
+      env,
+    )
+
+    expect(res.ok).toBe(false)
+    expect(res.status).toBe(400)
+  })
+
+  it('`POST /webhooks` returns 200 on duplicate delivery ID', async () => {
+    const body = JSON.stringify({
+      event_name: 'project:added',
+      user_id: env.TODOIST_USER_ID,
+      event_data: {
+        id: 'abc123',
+        name: 'Test Project',
+        color: 'red',
+      },
+    })
+
+    // First request
+    await app.request(
+      '/webhooks',
+      {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'X-Todoist-Hmac-SHA256': signPayload(body),
+          'X-Todoist-Delivery-ID': 'delivery-6',
+        },
+        body,
+      },
+      env,
+      ctx,
+    )
+
+    // Duplicate request
+    const res = await app.request(
+      '/webhooks',
+      {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'X-Todoist-Hmac-SHA256': signPayload(body),
+          'X-Todoist-Delivery-ID': 'delivery-6',
+        },
+        body,
+      },
+      env,
+      ctx,
+    )
+
+    expect(res.ok).toBe(true)
+    expect(res.status).toBe(200)
+  })
 })

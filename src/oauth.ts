@@ -124,7 +124,7 @@ export const oauth = factory
       const query = c.req.valid('query')
       const stateCookie = await getSignedCookie(c, c.env.COOKIE_SECRET, 'state', 'host')
       if (query.state !== stateCookie) {
-        throw new HTTPException(400, { message: 'Invalid state' })
+        throw new HTTPException(400, { message: 'Got invalid state' })
       }
 
       const response = await fetch('https://todoist.com/oauth/access_token', {
@@ -141,9 +141,8 @@ export const oauth = factory
       })
 
       if (!response.ok) {
-        const text = await response.text()
         throw new HTTPException(500, {
-          message: `Failed to fetch access token: ${response.status} ${text}`,
+          message: `Failed to fetch access token: ${response.status} ${await response.text()}`,
         })
       }
 
@@ -152,7 +151,7 @@ export const oauth = factory
         throw new HTTPException(400, { message: `Oauth flow error: ${data.error}` })
       }
 
-      return c.text('Successful token exchange', 200)
+      return c.text('Token exchange success', 200)
     },
   )
 

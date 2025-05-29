@@ -9,9 +9,22 @@ const app = factory
   .createApp()
   .onError((e, c) => {
     const status = e instanceof HTTPException ? e.status : 500
-    const message = e.message
-    console.error(message)
-    return c.text(message, status)
+
+    console.error({
+      timestamp: new Date().toISOString(),
+      error: {
+        name: e.name,
+        message: e.message,
+        status,
+        stack: e.stack,
+      },
+      request: {
+        method: c.req.method,
+        url: c.req.url,
+      },
+    })
+
+    return c.text(e.message, status)
   })
   .route('/', authentication)
   .route('/', oauth)

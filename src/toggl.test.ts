@@ -3,8 +3,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { syncWithTogglTrackProject } from './toggl.ts'
 import type { todoist, toggl } from './types/index.ts'
 
-const apiUrl = 'https://api.track.toggl.com'
-
 const makeRequest = (
   method: RequestInit['method'],
   endpoinst: string,
@@ -27,6 +25,8 @@ describe('Testing `syncWithTogglTrackProject` with mocked fetch', async () => {
 
   afterEach(() => fetchMock.assertNoPendingInterceptors())
 
+  const mock = fetchMock.get('https://api.track.toggl.com')
+
   it('creates a new project and stores id in KV', async () => {
     const todoistId = 'todoist-project-123'
     const togglId = 12345
@@ -41,8 +41,7 @@ describe('Testing `syncWithTogglTrackProject` with mocked fetch', async () => {
       user_id: env.TODOIST_USER_ID,
     }
 
-    fetchMock
-      .get(apiUrl)
+    mock
       .intercept(
         makeRequest('POST', '', {
           active: true,
@@ -75,8 +74,7 @@ describe('Testing `syncWithTogglTrackProject` with mocked fetch', async () => {
       user_id: env.TODOIST_USER_ID,
     }
 
-    fetchMock
-      .get(apiUrl)
+    mock
       .intercept(
         makeRequest('PUT', `/${togglId.toString()}`, {
           active: true,
@@ -109,17 +107,106 @@ describe('Testing `syncWithTogglTrackProject` with mocked fetch', async () => {
       user_id: env.TODOIST_USER_ID,
     }
 
-    fetchMock
-      .get(apiUrl)
-      .intercept(makeRequest('DELETE', `/${togglId.toString()}`))
-      .reply(200, {
-        id: togglId,
-      })
+    mock.intercept(makeRequest('DELETE', `/${togglId.toString()}`)).reply(200, {
+      id: togglId,
+    })
 
     await env.KV.put(`todoist:project:${todoistId}`, togglId.toString())
     const result = await syncWithTogglTrackProject(env, todoistPayload)
 
     expect(await env.KV.get(`todoist:project:${todoistId}`)).toBeNull()
     expect(result).toBe(true)
+  })
+
+  it('handles API error response', async () => {
+    const todoistId = 'todoist-project-error'
+    const togglId = 99999
+
+    const todoistPayload: todoist.WebhookPayload = {
+      event_name: 'project:added',
+      event_data: {
+        id: todoistId,
+        name: 'test-project-error',
+        color: '#b8255f',
+      },
+      user_id: env.TODOIST_USER_ID,
+    }
+
+    mock
+      .intercept(
+        makeRequest('POST', '', {
+          active: true,
+          is_private: true,
+          name: todoistPayload.event_data.name,
+          color: todoistPayload.event_data.color,
+        }),
+      )
+      .reply(400, {
+        error: 'Invalid project name',
+      })
+
+    const result = await syncWithTogglTrackProject(env, todoistPayload)
+    expect(result).toBe(false)
+  })
+
+  it('handles network error', async () => {
+    const todoistId = 'todoist-project-network-error'
+    const togglId = 88888
+
+    const todoistPayload: todoist.WebhookPayload = {
+      event_name: 'project:added',
+      event_data: {
+        id: todoistId,
+        name: 'test-project-network-error',
+        color: '#b8255f',
+      },
+      user_id: env.TODOIST_USER_ID,
+    }
+
+    mock
+      .intercept(
+        makeRequest('POST', '', {
+          active: true,
+          is_private: true,
+          name: todoistPayload.event_data.name,
+          color: todoistPayload.event_data.color,
+        }),
+      )
+      .replyWithError(new Error('Network error'))
+
+    const result = await syncWithTogglTrackProject(env, todoistPayload)
+    expect(result).toBe(false)
+  })
+
+  it('handles invalid response format', async () => {
+    const todoistId = 'todoist-project-invalid-response'
+    const togglId = 77777
+
+    const todoistPayload: todoist.WebhookPayload = {
+      event_name: 'project:added',
+      event_data: {
+        id: todoistId,
+        name: 'test-project-invalid-response',
+        color: '#b8255f',
+      },
+      user_id: env.TODOIST_USER_ID,
+    }
+
+    mock
+      .intercept(
+        makeRequest('POST', '', {
+          active: true,
+          is_private: true,
+          name: todoistPayload.event_data.name,
+          color: todoistPayload.event_data.color,
+        }),
+      )
+      .reply(200, {
+        // Missing required 'id' field
+        name: 'Invalid Response',
+      })
+
+    const result = await syncWithTogglTrackProject(env, todoistPayload)
+    expect(result).toBe(false)
   })
 })

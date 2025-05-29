@@ -38,6 +38,15 @@ export const webhooks = (
         }
 
         const deliveryId = header['x-todoist-delivery-id']
+        const processed = await c.env.KV.get(`todoist:webhook:${deliveryId}`)
+        if (processed) {
+          console.log(`Duplicate webhook delivery: ${deliveryId}`)
+          return c.text('OK', 200)
+        }
+        await c.env.KV.put(`todoist:webhook:${deliveryId}`, 'processed', {
+          expirationTtl: 24 * 60 * 60,
+        })
+
         c.set('TodoistDeliveryId', deliveryId)
 
         await next()

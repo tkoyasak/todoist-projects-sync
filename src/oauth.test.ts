@@ -137,7 +137,7 @@ describe('Testing `oauth`', async () => {
 
     expect(res.ok).toBe(true)
     expect(res.status).toBe(200)
-    expect(await res.text()).toBe('Successful token exchange')
+    expect(await res.text()).toBe('Token exchange success')
   })
 
   it('`GET /callback` returns error response on request without required query', async () => {
@@ -185,6 +185,6 @@ describe('Testing `oauth`', async () => {
 
     expect(res.ok).toBe(false)
     expect(res.status).toBe(400)
-    expect(await res.text()).toBe('Invalid state')
+    expect(await res.text()).toBe('Got invalid state')
   })
 })

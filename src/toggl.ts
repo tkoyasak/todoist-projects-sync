@@ -26,7 +26,13 @@ export const syncWithTogglTrackProject = async (env: Env, payload: todoist.Webho
     return true
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Failed to execute `syncWithTogglTrackProject`'
-    console.error(msg)
+    console.error({
+      timestamp: new Date().toISOString(),
+      event: payload.event_name,
+      project_id: payload.event_data.id,
+      error: msg,
+      stack: e instanceof Error ? e.stack : undefined,
+    })
     return false
   }
 }
@@ -37,8 +43,7 @@ class ApiClient {
   private readonly kv: KVNamespace
 
   constructor(env: Env) {
-    const base = 'https://api.track.toggl.com/api/v9'
-    this.url = `${base}/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects`
+    this.url = `https://api.track.toggl.com/api/v9/workspaces/${env.TOGGL_TRACK_WORKSPACE_ID}/projects`
     this.token = btoa(`${env.TOGGL_TRACK_API_TOKEN}:api_token`)
     this.kv = env.KV
   }
