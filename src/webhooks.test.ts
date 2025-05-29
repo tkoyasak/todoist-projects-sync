@@ -11,8 +11,8 @@ const baseHeaders = {
   'User-Agent': 'Todoist-Webhooks',
 }
 
-describe('Testing `webhooks` with mocked callback', async () => {
-  const mockFn = vi.fn()
+describe('Testing `webhooks` with successful callback', async () => {
+  const mockFn = vi.fn().mockResolvedValue(true)
   const app = webhooks(mockFn)
   const ctx = createExecutionContext()
 
@@ -41,11 +41,98 @@ describe('Testing `webhooks` with mocked callback', async () => {
       ctx,
     )
 
-    await waitOnExecutionContext(ctx)
+    expect(res.ok).toBe(true)
+    expect(res.status).toBe(200)
+  })
+
+  it('`POST /webhooks` returns 200 on duplicate delivery ID', async () => {
+    const body = JSON.stringify({
+      event_name: 'project:added',
+      user_id: env.TODOIST_USER_ID,
+      event_data: {
+        id: 'abc123',
+        name: 'Test Project',
+        color: 'red',
+      },
+    })
+
+    // First request
+    await app.request(
+      '/webhooks',
+      {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'X-Todoist-Hmac-SHA256': signPayload(body),
+          'X-Todoist-Delivery-ID': 'delivery-6',
+        },
+        body,
+      },
+      env,
+      ctx,
+    )
+
+    // Duplicate request
+    const res = await app.request(
+      '/webhooks',
+      {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'X-Todoist-Hmac-SHA256': signPayload(body),
+          'X-Todoist-Delivery-ID': 'delivery-6',
+        },
+        body,
+      },
+      env,
+      ctx,
+    )
 
     expect(res.ok).toBe(true)
     expect(res.status).toBe(200)
   })
+})
+
+describe('Testing `webhooks` with failed callback', async () => {
+  const mockFn = vi.fn().mockResolvedValue(false)
+  const app = webhooks(mockFn)
+  const ctx = createExecutionContext()
+
+  it('`POST /webhooks` returns 500 on callback failure', async () => {
+    const body = JSON.stringify({
+      event_name: 'project:added',
+      user_id: env.TODOIST_USER_ID,
+      event_data: {
+        id: 'abc123',
+        name: 'Test Project',
+        color: 'red',
+      },
+    })
+
+    const res = await app.request(
+      '/webhooks',
+      {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'X-Todoist-Hmac-SHA256': signPayload(body),
+          'X-Todoist-Delivery-ID': 'delivery-7',
+        },
+        body,
+      },
+      env,
+      ctx,
+    )
+
+    expect(res.ok).toBe(false)
+    expect(res.status).toBe(500)
+  })
+})
+
+describe('Testing `webhooks` error cases', async () => {
+  const mockFn = vi.fn().mockResolvedValue(true)
+  const app = webhooks(mockFn)
+  const ctx = createExecutionContext()
 
   it('`POST /webhooks` returns 401 on invalid HMAC', async () => {
     const body = JSON.stringify({
@@ -141,52 +228,5 @@ describe('Testing `webhooks` with mocked callback', async () => {
 
     expect(res.ok).toBe(false)
     expect(res.status).toBe(400)
-  })
-
-  it('`POST /webhooks` returns 200 on duplicate delivery ID', async () => {
-    const body = JSON.stringify({
-      event_name: 'project:added',
-      user_id: env.TODOIST_USER_ID,
-      event_data: {
-        id: 'abc123',
-        name: 'Test Project',
-        color: 'red',
-      },
-    })
-
-    // First request
-    await app.request(
-      '/webhooks',
-      {
-        method: 'POST',
-        headers: {
-          ...baseHeaders,
-          'X-Todoist-Hmac-SHA256': signPayload(body),
-          'X-Todoist-Delivery-ID': 'delivery-6',
-        },
-        body,
-      },
-      env,
-      ctx,
-    )
-
-    // Duplicate request
-    const res = await app.request(
-      '/webhooks',
-      {
-        method: 'POST',
-        headers: {
-          ...baseHeaders,
-          'X-Todoist-Hmac-SHA256': signPayload(body),
-          'X-Todoist-Delivery-ID': 'delivery-6',
-        },
-        body,
-      },
-      env,
-      ctx,
-    )
-
-    expect(res.ok).toBe(true)
-    expect(res.status).toBe(200)
   })
 })

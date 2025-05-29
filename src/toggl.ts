@@ -1,4 +1,5 @@
 import { parseAsync } from 'valibot'
+import { logger } from './logger.ts'
 import { type todoist, toggl } from './types/index.ts'
 
 /**
@@ -25,13 +26,9 @@ export const syncWithTogglTrackProject = async (env: Env, payload: todoist.Webho
     }
     return true
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'Failed to execute `syncWithTogglTrackProject`'
-    console.error({
-      timestamp: new Date().toISOString(),
+    logger.error('Failed to sync with Toggl Track', e instanceof Error ? e : undefined, {
       event: payload.event_name,
       project_id: payload.event_data.id,
-      error: msg,
-      stack: e instanceof Error ? e.stack : undefined,
     })
     return false
   }
