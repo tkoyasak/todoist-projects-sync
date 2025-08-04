@@ -11,17 +11,17 @@
     "lint": "biome lint --fix"
   },
   "dependencies": {
-    "@hono/valibot-validator": "^0.5.2",
-    "hono": "^4.7.10",
+    "@hono/valibot-validator": "^0.5.3",
+    "hono": "^4.8.12",
     "valibot": "^1.1.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
-    "@cloudflare/vitest-pool-workers": "^0.8.33",
-    "@types/node": "^22.15.24",
-    "typescript": "^5.8.3",
-    "vitest": "^3.1.4",
-    "wrangler": "^4.17.0"
+    "@cloudflare/vitest-pool-workers": "^0.8.59",
+    "@types/node": "^22.17.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4",
+    "wrangler": "^4.27.0"
   },
   "volta": {
     "node": "22.16.0"
